@@ -4,9 +4,14 @@ const { Server } = require("socket.io");
 
 const app = express();
 const httpServer = createServer(app);
-const io = new Server(httpServer, { cors: { origin: "*" } });
+const corsOptions =
+  process.env.NODE_ENV === "development"
+    ? { cors: { origin: "*" } }
+    : { cors: { origin: "*" } };
+const io = new Server(httpServer, corsOptions);
 
 const availableColors = ["red", "blue", "green", "yellow", "purple", "orange"];
+
 // user to color mapping
 const userColors = new Map();
 
@@ -20,14 +25,14 @@ io.on("connection", (socket) => {
   userColors.set(socket.id, assignedColor);
   console.log(socket.id + " connected. Assigned color: " + assignedColor);
   // TODO inform the new client of the current game state
+  socket.emit("assignColor", assignedColor);
 
-  socket.on("field", (field) => {
-    console.log("field: " + field);
-    io.emit("field", {
-      index: field,
-      obtainedBy: userColors.get(socket.id),
-    });
+  socket.on("field", (index) => {
+    // broadcast to all clients
+    io.emit("field", { index, obtainedBy: userColors.get(socket.id) });
   });
+
+  //
 
   socket.on("disconnect", () => {
     console.log(socket.id + " disconnected");
